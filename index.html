@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Gastos Hormiga</title>
+  <meta name="description" content="Registra tus gastos hormiga y mira cuánto suman por día, semana y mes, con gráficas, tabla tipo Excel y exportación a Excel.">
+  <meta name="theme-color" content="#f9f9f9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Hormiga">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/styles.css">
+  <script>
+    /* Aplica el tema guardado antes de pintar para que no parpadee. */
+    (function () {
+      try {
+        var s = JSON.parse(localStorage.getItem('gastos-hormiga:v1') || '{}');
+        var t = s && s.ajustes && s.ajustes.tema;
+        if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+      } catch (e) { /* sin almacenamiento */ }
+    })();
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Saltar al contenido</a>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#/resumen" aria-label="Gastos Hormiga, ir al resumen">
+        <img src="icons/icon.svg" alt="" width="32" height="32">
+        <span>Gastos <b>Hormiga</b></span>
+      </a>
+      <nav class="nav" aria-label="Secciones">
+        <a href="#/resumen" data-route="resumen">
+          <span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg></span>
+          <span>Resumen</span>
+        </a>
+        <a href="#/hoja" data-route="hoja">
+          <span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/></svg></span>
+          <span>Hoja</span>
+        </a>
+        <a href="#/registrar" data-route="registrar" class="nav-add">
+          <span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg></span>
+          <span>Registrar</span>
+        </a>
+        <a href="#/analisis" data-route="analisis">
+          <span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V11M10 20V5M16 20v-6M3 20h18"/></svg></span>
+          <span>Análisis</span>
+        </a>
+        <a href="#/ajustes" data-route="ajustes">
+          <span class="ico" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg></span>
+          <span>Ajustes</span>
+        </a>
+      </nav>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="btn-theme" type="button" aria-label="Cambiar tema" title="Cambiar tema">
+          <span class="ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg></span>
+        </button>
+        <button class="btn btn-primary btn-sm" type="button" data-action="export" title="Exportar a Excel">
+          <span class="ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span>
+          <span class="btn-label">Excel</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <!-- Filtro único de período: afecta todo lo que está debajo (resumen, hoja, análisis y Excel). -->
+    <section class="periodbar" id="periodbar" aria-label="Período">
+      <div class="seg" id="period-types" role="radiogroup" aria-label="Tipo de período"></div>
+      <div class="period-nav">
+        <button class="icon-btn" type="button" data-pnav="-1" aria-label="Período anterior">
+          <span class="ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></span>
+        </button>
+        <button class="period-label" id="period-label" type="button" title="Elegir fecha"></button>
+        <button class="icon-btn" type="button" data-pnav="1" aria-label="Período siguiente">
+          <span class="ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span>
+        </button>
+        <button class="chip" type="button" data-pnav="0">Hoy</button>
+        <input type="date" id="period-jump" class="sr-only" tabindex="-1" aria-hidden="true">
+      </div>
+      <div class="period-range" id="period-range" hidden>
+        <label>Desde <input type="date" id="range-start"></label>
+        <label>Hasta <input type="date" id="range-end"></label>
+      </div>
+    </section>
+
+    <!-- ===================== RESUMEN ===================== -->
+    <section class="view" id="view-resumen" data-view="resumen" hidden>
+      <div class="card empty-hero" id="res-empty" hidden>
+        <div class="empty-emoji" aria-hidden="true">🐜</div>
+        <h2>Empieza a cazar tus gastos hormiga</h2>
+        <p>Anota cada cafecito, snack, taxi o delivery. Son montos chiquitos, pero en un mes suman un montón. Aquí verás cuánto, en qué y cuándo.</p>
+        <div class="row-actions">
+          <a class="btn btn-primary" href="#/registrar">Registrar mi primer gasto</a>
+          <button class="btn" type="button" data-action="demo">Probar con datos de ejemplo</button>
+        </div>
+      </div>
+
+      <div id="res-period-empty" class="card empty-hero" hidden>
+        <div class="empty-emoji" aria-hidden="true">🌱</div>
+        <h2 id="res-period-empty-title">Sin gastos en este período</h2>
+        <p id="res-period-empty-text">No registraste gastos hormiga aquí. ¡Bien ahí! O cambia de período para ver otros días.</p>
+        <div class="row-actions"><a class="btn btn-primary" href="#/registrar">Registrar un gasto</a></div>
+      </div>
+
+      <div id="res-content" class="stack">
+        <div class="grid-hero">
+          <article class="card hero-card">
+            <p class="eyebrow" id="hero-label">Gastaste</p>
+            <p class="hero-figure" id="hero-total" aria-live="polite"></p>
+            <div class="hero-meta"><span id="hero-delta"></span><span class="muted" id="hero-sub"></span></div>
+          </article>
+          <article class="card" id="budget-card">
+            <header class="card-head">
+              <div><h3 id="budget-title">Presupuesto</h3><p class="card-sub" id="budget-sub"></p></div>
+              <span id="budget-status"></span>
+            </header>
+            <div id="budget-body"></div>
+          </article>
+        </div>
+
+        <div class="kpis" id="kpis"></div>
+
+        <article class="card" id="insights-card">
+          <header class="card-head"><div><h3>Lo que dicen tus números</h3><p class="card-sub">Conclusiones automáticas del período.</p></div></header>
+          <ul class="insights" id="insights"></ul>
+        </article>
+
+        <div class="grid-2">
+          <article class="card chart-card" id="card-evol">
+            <header class="card-head">
+              <div><h3 id="evol-title">Gasto por día</h3><p class="card-sub" id="evol-sub"></p></div>
+              <button class="btn btn-ghost btn-xs" type="button" data-toggle-table aria-pressed="false">Ver tabla</button>
+            </header>
+            <div class="chart-box"><canvas id="ch-evol" role="img"></canvas></div>
+            <div class="table-box" hidden></div>
+            <p class="chart-note" id="evol-note" hidden></p>
+          </article>
+          <article class="card chart-card" id="card-acum">
+            <header class="card-head">
+              <div><h3>Acumulado</h3><p class="card-sub" id="acum-sub">Cómo vas contra el período anterior y tu presupuesto.</p></div>
+              <button class="btn btn-ghost btn-xs" type="button" data-toggle-table aria-pressed="false">Ver tabla</button>
+            </header>
+            <div id="acum-legend"></div>
+            <div class="chart-box"><canvas id="ch-acum" role="img"></canvas></div>
+            <div class="table-box" hidden></div>
+          </article>
+        </div>
+
+        <div class="grid-2" id="grid-cats-cal">
+          <article class="card" id="card-cats">
+            <header class="card-head">
+              <div><h3>Por categoría</h3><p class="card-sub">De mayor a menor. Toca una para verla en la hoja.</p></div>
+              <button class="btn btn-ghost btn-xs" type="button" data-toggle-table aria-pressed="false">Ver tabla</button>
+            </header>
+            <div class="rank chart-html" id="rank-cats"></div>
+            <div class="table-box" hidden></div>
+          </article>
+          <article class="card" id="card-cal">
+            <header class="card-head">
+              <div><h3 id="cal-title">Calendario</h3><p class="card-sub" id="cal-sub">Color más intenso = más gasto. Toca un día para verlo.</p></div>
+            </header>
+            <div id="cal"></div>
+          </article>
+        </div>
+
+        <div class="grid-2">
+          <article class="card chart-card" id="card-wd">
+            <header class="card-head">
+              <div><h3>Por día de la semana</h3><p class="card-sub">Promedio por día. Resaltado: tu día más caro.</p></div>
+              <button class="btn btn-ghost btn-xs" type="button" data-toggle-table aria-pressed="false">Ver tabla</button>
+            </header>
+            <div class="chart-box"><canvas id="ch-wd" role="img"></canvas></div>
+            <div class="table-box" hidden></div>
+          </article>
+          <article class="card chart-card" id="card-band">
+            <header class="card-head">
+              <div><h3>Por hora del día</h3><p class="card-sub">Total por franja. Resaltado: la hora en que más gastas.</p></div>
+              <button class="btn btn-ghost btn-xs" type="button" data-toggle-table aria-pressed="false">Ver tabla</button>
+            </header>
+            <div class="chart-box"><canvas id="ch-band" role="img"></canvas></div>
+            <div class="table-box" hidden></div>
+            <p class="chart-note" id="band-note" hidden></p>
+          </article>
+        </div>
+
+        <article class="card" id="card-recent">
+          <header class="card-head">
+            <div><h3>Últimos gastos del período</h3></div>
+            <a class="btn btn-ghost btn-xs" href="#/hoja">Ver todos en la hoja</a>
+          </header>
+          <ul class="gasto-list" id="recent"></ul>
+        </article>
+      </div>
+
+      <article class="card cta-excel" id="res-cta">
+        <div>
+          <h3>¿Lo quieres en Excel?</h3>
+          <p>Descarga un .xlsx con tus gastos, resúmenes por día, semana, mes y categoría, y tu tabla dinámica. Los totales son fórmulas: si cambias algo en Excel, todo se recalcula.</p>
+        </div>
+        <div class="cta-actions">
+          <button class="btn btn-primary" type="button" data-action="export">Exportar a Excel</button>
+        </div>
+      </article>
+    </section>
+
+    <!-- ===================== REGISTRAR ===================== -->
+    <section class="view" id="view-registrar" data-view="registrar" hidden>
+      <div class="reg-layout">
+        <article class="card">
+          <h2 class="card-title">Registrar gasto</h2>
+          <form id="form-gasto" autocomplete="off" novalidate>
+            <div>
+              <label class="amount-field" for="f-monto">
+                <span class="amount-cur" id="amount-cur">S/</span>
+                <input id="f-monto" name="monto" type="text" inputmode="decimal" placeholder="0.00" aria-label="Monto" aria-describedby="amount-hint" enterkeyhint="done" required>
+              </label>
+            </div>
+            <p class="amount-hint" id="amount-hint">Tip: puedes escribir operaciones como <code>3.5*2</code> o <code>=12+4.50</code></p>
+
+            <fieldset class="field">
+              <legend>Categoría</legend>
+              <div class="cat-grid" id="f-cats" role="radiogroup" aria-label="Categoría"></div>
+            </fieldset>
+
+            <fieldset class="field">
+              <legend>Medio de pago</legend>
+              <div class="chips" id="f-medios" role="radiogroup" aria-label="Medio de pago"></div>
+            </fieldset>
+
+            <div class="field-row">
+              <label class="field"><span>Fecha</span><input type="date" id="f-fecha" required></label>
+              <label class="field"><span>Hora</span><input type="time" id="f-hora"></label>
+            </div>
+            <div class="quick-dates" role="group" aria-label="Fechas rápidas">
+              <button type="button" class="chip" data-qd="0">Hoy</button>
+              <button type="button" class="chip" data-qd="-1">Ayer</button>
+              <button type="button" class="chip" data-qd="-2">Anteayer</button>
+            </div>
+
+            <label class="field"><span>Nota (opcional)</span>
+              <input id="f-nota" type="text" list="notas-list" maxlength="140" placeholder="Ej. café americano">
+            </label>
+
+            <p class="form-error" id="form-error" role="alert" hidden></p>
+            <button class="btn btn-primary btn-lg btn-block" type="submit">Agregar gasto</button>
+          </form>
+        </article>
+
+        <div class="reg-side">
+          <article class="card" id="card-atajos">
+            <header class="card-head">
+              <div><h3>Atajos de un toque</h3><p class="card-sub">Tus compras más repetidas. Tócalas y quedan registradas ahora mismo.</p></div>
+            </header>
+            <div class="shortcuts" id="shortcuts"></div>
+          </article>
+          <article class="card" id="card-dia">
+            <header class="card-head">
+              <div><h3 id="dia-title">Hoy</h3><p class="card-sub" id="dia-sub"></p></div>
+              <strong class="day-total" id="dia-total"></strong>
+            </header>
+            <ul class="gasto-list" id="dia-list"></ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== HOJA ===================== -->
+    <section class="view" id="view-hoja" data-view="hoja" hidden>
+      <article class="card sheet-card">
+        <div class="sheet-toolbar">
+          <div class="tb-group">
+            <button class="btn btn-sm" type="button" data-sheet="add" title="Nueva fila (Alt+N)">+ Fila</button>
+            <button class="btn btn-sm" type="button" data-sheet="dup" disabled>Duplicar</button>
+            <button class="btn btn-sm btn-danger-ghost" type="button" data-sheet="del" disabled>Eliminar</button>
+            <button class="btn btn-sm" type="button" data-sheet="undo" title="Deshacer (Ctrl+Z)">Deshacer</button>
+          </div>
+          <div class="tb-group">
+            <button class="btn btn-sm btn-ghost" type="button" data-sheet="clear-filters" hidden>Quitar filtros</button>
+            <label class="tb-label">Filas por página
+              <select id="sheet-pagesize">
+                <option value="25">25</option><option value="50">50</option><option value="100">100</option><option value="250">250</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="formula-bar" aria-live="polite"><span class="ref" id="fx-ref">—</span><span class="fx">fx</span><span class="val" id="fx-val"></span></div>
+        <div class="sheet-wrap" id="sheet-wrap" tabindex="0" aria-label="Hoja de gastos. Flechas para moverte, Enter para editar, Supr para borrar filas seleccionadas.">
+          <table class="sheet" id="sheet">
+            <colgroup>
+              <col style="width:40px"><col style="width:132px"><col style="width:100px"><col style="width:190px"><col><col style="width:130px"><col style="width:120px"><col style="width:76px">
+            </colgroup>
+            <thead>
+              <tr class="sheet-head">
+                <th class="col-sel"><input type="checkbox" id="sheet-all" aria-label="Seleccionar todas las filas filtradas"></th>
+                <th data-sort="fecha" scope="col">Fecha</th>
+                <th data-sort="hora" scope="col">Hora</th>
+                <th data-sort="categoria" scope="col">Categoría</th>
+                <th data-sort="nota" scope="col">Nota</th>
+                <th data-sort="medio" scope="col">Medio</th>
+                <th data-sort="monto" scope="col" class="num">Monto</th>
+                <th class="col-act" scope="col"><span class="sr-only">Acciones</span></th>
+              </tr>
+              <tr class="sheet-filters">
+                <th></th>
+                <th><select data-filter="wd" aria-label="Filtrar por día de la semana"></select></th>
+                <th><select data-filter="franja" aria-label="Filtrar por franja horaria"></select></th>
+                <th><select data-filter="categoria" aria-label="Filtrar por categoría"></select></th>
+                <th><input type="text" data-filter="nota" placeholder="Contiene…" aria-label="Filtrar por nota"></th>
+                <th><select data-filter="medio" aria-label="Filtrar por medio de pago"></select></th>
+                <th><input type="text" data-filter="monto" placeholder="&gt;5 · 3-8" aria-label="Filtrar por monto, por ejemplo mayor a 5 o 3-8" class="num"></th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="sheet-body"></tbody>
+            <tfoot>
+              <tr>
+                <td colspan="5" id="sheet-foot-label"></td>
+                <td><select id="sheet-agg" aria-label="Operación del total">
+                  <option value="suma">Suma</option><option value="promedio">Promedio</option><option value="min">Mínimo</option><option value="max">Máximo</option><option value="conteo">Recuento</option>
+                </select></td>
+                <td class="num"><strong id="sheet-agg-val"></strong></td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <div class="sheet-status">
+          <div class="selstatus" id="sheet-selstatus" aria-live="polite"></div>
+          <div class="pager">
+            <button class="icon-btn sm" type="button" data-page="-1" aria-label="Página anterior">‹</button>
+            <span id="sheet-page"></span>
+            <button class="icon-btn sm" type="button" data-page="1" aria-label="Página siguiente">›</button>
+          </div>
+        </div>
+        <div class="sheet-help">
+          <span><b>Como en Excel:</b> clic en una celda y escribe para editar (Enter guarda, Esc cancela, Tab pasa a la siguiente). Flechas para moverte. En Monto puedes usar fórmulas: <code>=3.5*2</code>.</span>
+          <span><b>Filtros:</b> en Monto usa criterios como <code>&gt;5</code>, <code>&lt;=10</code>, <code>3-8</code> o <code>&lt;&gt;4.5</code>. Marca filas para ver su suma, promedio, mínimo y máximo abajo. Ctrl+C copia las filas marcadas para pegarlas en Excel.</span>
+        </div>
+      </article>
+
+      <article class="card cta-excel">
+        <div>
+          <h3>Pásalo a Excel</h3>
+          <p>Exporta el período actual, todo tu historial o solo lo que filtraste aquí. Incluye fórmulas, formatos de soles y resúmenes listos.</p>
+        </div>
+        <div class="cta-actions"><button class="btn btn-primary" type="button" data-action="export">Exportar a Excel</button></div>
+      </article>
+    </section>
+
+    <!-- ===================== ANÁLISIS ===================== -->
+    <section class="view" id="view-analisis" data-view="analisis" hidden>
+      <article class="card" id="card-pivot">
+        <header class="card-head">
+          <div><h3>Tabla dinámica</h3><p class="card-sub">Cruza tus gastos como en Excel: elige filas, columnas y la operación. Las celdas más intensas son las más altas.</p></div>
+        </header>
+        <div class="pivot-controls">
+          <label class="field"><span>Filas</span><select id="pv-filas"></select></label>
+          <label class="field"><span>Columnas</span><select id="pv-cols"></select></label>
+          <label class="field"><span>Valor</span><select id="pv-valor"></select></label>
+          <label class="field"><span>Mostrar como</span><select id="pv-mostrar"></select></label>
+        </div>
+        <div class="pivot-wrap" id="pivot"></div>
+      </article>
+
+      <article class="card" id="card-compare">
+        <header class="card-head">
+          <div><h3>¿En qué gastaste más o menos?</h3><p class="card-sub" id="compare-sub"></p></div>
+          <button class="btn btn-ghost btn-xs" type="button" data-toggle-table aria-pressed="false">Ver tabla</button>
+        </header>
+        <div class="chart-html" id="compare"></div>
+        <div class="table-box" hidden></div>
+      </article>
+
+      <div class="grid-2">
+        <article class="card" id="card-sim">
+          <header class="card-head"><div><h3>Simulador de recorte</h3><p class="card-sub" id="sim-sub">¿Cuánto ahorras si recortas una categoría?</p></div></header>
+          <div class="sim-form">
+            <label class="field"><span>Categoría</span><select id="sim-cat"></select></label>
+            <div class="field">
+              <span class="label" id="sim-pct-label">Recortar en</span>
+              <div class="range-row"><input type="range" id="sim-pct" min="0" max="100" step="5" aria-labelledby="sim-pct-label"><output id="sim-pct-out" for="sim-pct"></output></div>
+            </div>
+          </div>
+          <div class="sim-out" id="sim-out"></div>
+          <p class="note" id="sim-note"></p>
+        </article>
+
+        <article class="card" id="card-calc">
+          <header class="card-head"><div><h3>Calculadora hormiga</h3><p class="card-sub">Lo que de verdad cuesta un gustito que repites.</p></div></header>
+          <div class="sentence">
+            <span>Si gasto</span>
+            <input type="text" id="calc-monto" inputmode="decimal" aria-label="Monto por vez">
+            <input type="number" id="calc-veces" min="1" max="100" step="1" aria-label="Veces">
+            <span>veces por</span>
+            <select id="calc-por" aria-label="Frecuencia"><option value="dia">día</option><option value="semana">semana</option><option value="mes">mes</option></select>
+          </div>
+          <div class="sim-out" id="calc-out"></div>
+          <div class="sentence" style="margin-top:14px">
+            <span>Y si lo ahorro al</span>
+            <input type="number" id="calc-tasa" min="0" max="50" step="0.5" aria-label="Tasa de interés anual">
+            <span>% anual (TEA)…</span>
+          </div>
+          <p class="note" id="calc-note"></p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ===================== AJUSTES ===================== -->
+    <section class="view" id="view-ajustes" data-view="ajustes" hidden>
+      <div class="settings">
+        <article class="card">
+          <header class="card-head"><div><h3>General</h3></div></header>
+          <div class="settings-grid">
+            <label class="field"><span>Símbolo de moneda</span><input type="text" id="set-moneda" maxlength="6"></label>
+            <label class="field"><span>La semana empieza el</span>
+              <select id="set-semana"><option value="1">Lunes</option><option value="0">Domingo</option></select>
+            </label>
+            <label class="field"><span>Tema</span>
+              <select id="set-tema"><option value="auto">Automático</option><option value="light">Claro</option><option value="dark">Oscuro</option></select>
+            </label>
+          </div>
+        </article>
+
+        <article class="card">
+          <header class="card-head"><div><h3>Presupuesto para gastos hormiga</h3><p class="card-sub">Cuánto te permites al mes. Se reparte por día para semanas y rangos. Déjalo en 0 para no usarlo.</p></div></header>
+          <div class="settings-grid">
+            <label class="field"><span>Presupuesto mensual</span><input type="text" id="set-presupuesto" inputmode="decimal" placeholder="0.00"></label>
+            <div class="field"><span>Equivale a</span><p id="set-presupuesto-eq" class="muted" style="padding-top:8px"></p></div>
+          </div>
+        </article>
+
+        <article class="card">
+          <header class="card-head">
+            <div><h3>Categorías</h3><p class="card-sub">Cambia el emoji, el nombre o ponle un límite mensual. Si borras una, sus gastos pasan a «Otros».</p></div>
+          </header>
+          <div class="cat-edit" id="cat-edit"></div>
+          <div class="btn-row" style="margin-top:12px"><button class="btn btn-sm" type="button" id="cat-add">+ Nueva categoría</button></div>
+        </article>
+
+        <article class="card">
+          <header class="card-head"><div><h3>Tus datos</h3><p class="card-sub">Todo se guarda solo en este navegador, en este dispositivo. Nadie más lo ve.</p></div></header>
+          <div id="backup-warning"></div>
+          <div class="data-stats" id="data-stats"></div>
+          <div class="btn-row">
+            <button class="btn" type="button" id="btn-backup">Descargar respaldo (.json)</button>
+            <button class="btn" type="button" id="btn-import">Restaurar o importar…</button>
+            <button class="btn btn-primary" type="button" data-action="export">Exportar a Excel</button>
+            <input type="file" id="file-import" accept=".json,.xlsx,.csv,.txt,application/json,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+          </div>
+          <ul class="help-list">
+            <li><b>Respaldo (.json):</b> guárdalo en tu Drive o mándatelo por WhatsApp. Con él restauras todo en otro celular o si borras el navegador.</li>
+            <li><b>Importar Excel/CSV:</b> necesita columnas «Fecha» y «Monto» (opcionales: Hora, Categoría, Nota, Medio de pago). Sirve el mismo Excel que exporta esta app.</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <header class="card-head"><div><h3>Datos de ejemplo</h3><p class="card-sub">Para probar la app con 75 días inventados. Se marcan aparte y los puedes quitar cuando quieras sin tocar tus datos reales.</p></div></header>
+          <div class="btn-row">
+            <button class="btn" type="button" data-action="demo">Cargar datos de ejemplo</button>
+            <button class="btn" type="button" id="btn-demo-remove">Quitar datos de ejemplo</button>
+          </div>
+        </article>
+
+        <article class="card danger-zone">
+          <header class="card-head"><div><h3>Zona peligrosa</h3><p class="card-sub">Borra todos tus gastos y categorías de este navegador. Descarga un respaldo antes.</p></div></header>
+          <button class="btn btn-danger-ghost" type="button" id="btn-clear">Borrar todo</button>
+        </article>
+
+        <article class="card">
+          <header class="card-head"><div><h3>Instálala en tu celular</h3></div></header>
+          <ul class="help-list">
+            <li><b>Android (Chrome):</b> menú ⋮ → «Instalar app» o «Agregar a pantalla principal».</li>
+            <li><b>iPhone (Safari):</b> botón compartir → «Agregar a inicio».</li>
+            <li>Funciona sin internet una vez abierta. Tus datos se quedan en el teléfono.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <datalist id="notas-list"></datalist>
+
+  <!-- Editar gasto -->
+  <dialog class="dialog" id="dlg-edit" aria-labelledby="dlg-edit-title">
+    <form method="dialog" class="dialog-body" id="form-edit" novalidate>
+      <header class="dialog-head">
+        <h2 id="dlg-edit-title">Editar gasto</h2>
+        <button class="icon-btn sm" value="cancel" formnovalidate aria-label="Cerrar">✕</button>
+      </header>
+      <label class="field"><span>Monto</span><input type="text" id="e-monto" inputmode="decimal" required></label>
+      <div class="field-row">
+        <label class="field"><span>Fecha</span><input type="date" id="e-fecha" required></label>
+        <label class="field"><span>Hora</span><input type="time" id="e-hora"></label>
+      </div>
+      <div class="field-row">
+        <label class="field"><span>Categoría</span><select id="e-cat"></select></label>
+        <label class="field"><span>Medio de pago</span><select id="e-medio"></select></label>
+      </div>
+      <label class="field"><span>Nota</span><input type="text" id="e-nota" maxlength="140" list="notas-list"></label>
+      <p class="form-error" id="e-error" role="alert" hidden></p>
+      <footer class="dialog-foot">
+        <button type="button" class="btn btn-danger-ghost" id="e-delete">Eliminar</button>
+        <span class="spacer"></span>
+        <button class="btn" value="cancel" formnovalidate>Cancelar</button>
+        <button class="btn btn-primary" value="ok">Guardar</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Exportar -->
+  <dialog class="dialog" id="dlg-export" aria-labelledby="dlg-export-title">
+    <form method="dialog" class="dialog-body" id="form-export">
+      <header class="dialog-head">
+        <h2 id="dlg-export-title">Exportar a Excel</h2>
+        <button class="icon-btn sm" value="cancel" formnovalidate aria-label="Cerrar">✕</button>
+      </header>
+      <div class="radio-list" id="export-scopes"></div>
+      <div>
+        <p style="margin-bottom:6px">El archivo trae estas hojas:</p>
+        <ul class="sheet-list">
+          <li>Resumen (indicadores)</li><li>Gastos (detalle)</li><li>Por día</li><li>Por semana</li><li>Por mes</li><li>Categoría x Mes</li><li>Tabla dinámica</li>
+        </ul>
+      </div>
+      <footer class="dialog-foot">
+        <span class="spacer"></span>
+        <button class="btn" value="cancel" formnovalidate>Cancelar</button>
+        <button class="btn btn-primary" value="ok" id="export-go">Descargar Excel</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Importar / restaurar -->
+  <dialog class="dialog" id="dlg-import" aria-labelledby="dlg-import-title">
+    <form method="dialog" class="dialog-body" id="form-import">
+      <header class="dialog-head">
+        <h2 id="dlg-import-title">Importar</h2>
+        <button class="icon-btn sm" value="cancel" formnovalidate aria-label="Cerrar">✕</button>
+      </header>
+      <div id="import-body"></div>
+      <footer class="dialog-foot">
+        <span class="spacer"></span>
+        <button class="btn" value="cancel" formnovalidate>Cancelar</button>
+        <button class="btn btn-primary" value="ok" id="import-go">Importar</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Confirmación genérica -->
+  <dialog class="dialog" id="dlg-confirm" aria-labelledby="dlg-confirm-title">
+    <form method="dialog" class="dialog-body">
+      <header class="dialog-head"><h2 id="dlg-confirm-title"></h2></header>
+      <p id="dlg-confirm-text"></p>
+      <footer class="dialog-foot">
+        <span class="spacer"></span>
+        <button class="btn" value="cancel" formnovalidate>Cancelar</button>
+        <button class="btn btn-primary" value="ok" id="dlg-confirm-ok">Aceptar</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <noscript><p style="padding:16px">Esta app necesita JavaScript activado.</p></noscript>
+
+  <script src="vendor/chart.umd.min.js" defer></script>
+  <script src="js/util.js" defer></script>
+  <script src="js/store.js" defer></script>
+  <script src="js/metrics.js" defer></script>
+  <script src="js/charts.js" defer></script>
+  <script src="js/excel.js" defer></script>
+  <script src="js/ui.js" defer></script>
+  <script src="js/views/resumen.js" defer></script>
+  <script src="js/views/registrar.js" defer></script>
+  <script src="js/views/hoja.js" defer></script>
+  <script src="js/views/analisis.js" defer></script>
+  <script src="js/views/ajustes.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>

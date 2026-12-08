@@ -1,0 +1,11 @@
+{
+  "name": "gastos-hormiga",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Web estática para controlar gastos hormiga: registro rápido, métricas por día/semana/mes, gráficas, hoja tipo Excel y exportación a .xlsx.",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "test": "node --test tests/*.test.js"
+  },
+  "license": "MIT"
+}
